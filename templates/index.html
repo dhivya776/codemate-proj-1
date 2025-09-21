@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Web Terminal</title>
+    <style>
+        body {
+            background-color: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 16px;
+        }
+        #terminal {
+            padding: 15px;
+        }
+        #output {
+            white-space: pre-wrap; /* Allows text to wrap */
+            word-wrap: break-word;
+        }
+        .prompt-line {
+            display: flex;
+        }
+        .prompt {
+            color: #569cd6;
+            margin-right: 8px;
+        }
+        #input {
+            background-color: transparent;
+            border: none;
+            color: #d4d4d4;
+            font-family: inherit;
+            font-size: inherit;
+            outline: none;
+            flex-grow: 1; /* Takes up remaining space */
+        }
+        .error {
+            color: #f44747;
+        }
+        #system-stats {
+            position: fixed;
+            top: 0;
+            right: 0;
+            background-color: #333;
+            padding: 5px 10px;
+            font-size: 12px;
+            border-bottom-left-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="system-stats">Loading system stats...</div>
+    <div id="terminal">
+        <div id="output">Welcome to Python Web Terminal!</div>
+        <div class="prompt-line">
+            <span class="prompt" id="prompt-cwd">C:\Users\></span>
+            <input type="text" id="input" autofocus />
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('input');
+        const output = document.getElementById('output');
+        const promptCwd = document.getElementById('prompt-cwd');
+
+        // Focus on the input field when the user clicks anywhere in the terminal
+        document.getElementById('terminal').addEventListener('click', () => {
+            input.focus();
+        });
+
+        // Listen for the 'Enter' key
+        input.addEventListener('keydown', async (event) => {
+            if (event.key === 'Enter') {
+                const command = input.value;
+
+                // Display the command you typed
+                output.innerHTML += `\n<span class="prompt">${promptCwd.textContent}</span>${command}`;
+
+                input.value = ''; // Clear the input field
+
+                try {
+                    // Send the command to the Python backend
+                    const response = await fetch('/execute', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ command: command }),
+                    });
+
+                    const data = await response.json();
+
+                    // Display the output from the backend
+                    if (data.output) {
+                        output.innerHTML += `\n${data.output}`;
+                    }
+                    // Display any errors
+                    if (data.error) {
+                        output.innerHTML += `\n<span class="error">${data.error}</span>`;
+                    }
+
+                    // Update the current working directory in the prompt
+                    promptCwd.textContent = `${data.cwd}>`;
+
+                } catch (error) {
+                    output.innerHTML += `\n<span class="error">Error connecting to server: ${error}</span>`;
+                }
+
+                // Scroll to the bottom of the terminal
+                window.scrollTo(0, document.body.scrollHeight);
+            }
+        });
+        const statsDiv = document.getElementById('system-stats');
+
+// Function to fetch and update stats
+async function updateStats() {
+    try {
+        const response = await fetch('/system-info');
+        const data = await response.json();
+        statsDiv.textContent = `CPU: ${data.cpu}% | Memory: ${data.mem}%`;
+    } catch (error) {
+        statsDiv.textContent = "Could not load stats.";
+    }
+}
+
+// Call it once immediately, then every 3 seconds
+updateStats();
+setInterval(updateStats, 3000);
+    </script>
+</body>
+</html>
